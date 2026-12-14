@@ -1,0 +1,121 @@
+{
+  "brand": "ThinkIT",
+  "category": "UTILITY",
+  "language": "en_US",
+  "templates": [
+    {
+      "name": "job_offer",
+      "campaign_env": "CAMPAIGN_JOB_OFFER_UUID",
+      "workflow_name": "wf_job_offer",
+      "body": "New {{1}} job request.\n\nAccept: {{2}}\nNot available: {{3}}\n\nPlease respond within 3 minutes.",
+      "field_mapping": {
+        "1": "offer_summary",
+        "2": "offer_accept_url",
+        "3": "offer_decline_url"
+      },
+      "samples": {
+        "1": "Electrician, Majitha Road, Tue 10:00, budget Rs 500",
+        "2": "https://example.n8n.cloud/webhook/worker-response?j=J-20261214-0001&a=accept",
+        "3": "https://example.n8n.cloud/webhook/worker-response?j=J-20261214-0001&a=decline"
+      }
+    },
+    {
+      "name": "booking_confirmed_customer",
+      "campaign_env": "CAMPAIGN_BOOKING_CUSTOMER_UUID",
+      "workflow_name": "wf_booking_customer",
+      "body": "Your ThinkIT booking is confirmed.\n{{1}}\n\nYour start code: {{2}}\nShare it with the worker only when they arrive.",
+      "field_mapping": {
+        "1": "msg_p1",
+        "2": "msg_p2"
+      },
+      "samples": {
+        "1": "Ravi Sharma (4.8/5) — Tue 10:00 IST, Majitha Road",
+        "2": "4829"
+      }
+    },
+    {
+      "name": "booking_confirmed_worker",
+      "campaign_env": "CAMPAIGN_BOOKING_WORKER_UUID",
+      "workflow_name": "wf_booking_worker",
+      "body": "Job booked via ThinkIT.\n{{1}}\n\nCustomer: {{2}}\nWhen you arrive, start the job here: {{3}}",
+      "field_mapping": {
+        "1": "msg_p1",
+        "2": "msg_p2",
+        "3": "msg_p3"
+      },
+      "samples": {
+        "1": "Electrician — AC not cooling, Majitha Road, Tue 10:00 IST, budget Rs 500",
+        "2": "Asha (+919800000001)",
+        "3": "https://example.n8n.cloud/webhook/start-job?j=J-20261214-0001"
+      }
+    },
+    {
+      "name": "job_reminder",
+      "campaign_env": "CAMPAIGN_REMINDER_UUID",
+      "workflow_name": "wf_reminder",
+      "body": "ThinkIT Reminder: {{1}}",
+      "field_mapping": {
+        "1": "msg_p1"
+      },
+      "samples": {
+        "1": "Electrician job J-20261214-0001 at Majitha Road starts at 10:00 IST"
+      }
+    },
+    {
+      "name": "no_worker_found",
+      "campaign_env": "CAMPAIGN_NO_WORKER_UUID",
+      "workflow_name": "wf_no_worker",
+      "body": "Sorry, we could not find an available worker for {{1}}. A ThinkIT team member will contact you shortly. Job code: {{2}}",
+      "field_mapping": {
+        "1": "msg_p1",
+        "2": "msg_p2"
+      },
+      "samples": {
+        "1": "Electrician at Majitha Road",
+        "2": "J-20261214-0001"
+      }
+    },
+    {
+      "name": "rate_your_job",
+      "campaign_env": "CAMPAIGN_RATE_UUID",
+      "workflow_name": "wf_rate",
+      "body": "How was your ThinkIT service with {{1}}? Rate here: {{2}}",
+      "field_mapping": {
+        "1": "msg_p1",
+        "2": "msg_p2"
+      },
+      "samples": {
+        "1": "Ravi Sharma",
+        "2": "https://example.n8n.cloud/webhook/rate?j=J-20261214-0001"
+      }
+    },
+    {
+      "name": "ops_alert",
+      "campaign_env": "CAMPAIGN_OPS_ALERT_UUID",
+      "workflow_name": "wf_ops_alert",
+      "body": "[{{1}}] {{2}}",
+      "field_mapping": {
+        "1": "msg_p1",
+        "2": "msg_p2"
+      },
+      "samples": {
+        "1": "URGENT J-20261214-0001",
+        "2": "No worker found after 5 attempts — Electrician, Majitha Road"
+      }
+    },
+    {
+      "name": "worker_welcome",
+      "campaign_env": "CAMPAIGN_WORKER_WELCOME_UUID",
+      "workflow_name": "wf_worker_welcome",
+      "body": "Welcome to ThinkIT. You can switch availability anytime.\nAvailable: {{1}}\nBusy: {{2}}",
+      "field_mapping": {
+        "1": "msg_p1",
+        "2": "msg_p2"
+      },
+      "samples": {
+        "1": "https://example.n8n.cloud/webhook/availability?w=+919900001001&s=on",
+        "2": "https://example.n8n.cloud/webhook/availability?w=+919900001001&s=off"
+      }
+    }
+  ]
+}

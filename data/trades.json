@@ -1,0 +1,73 @@
+{
+  "trades": {
+    "electrician": {
+      "display_name": "Electrician",
+      "synonyms": [
+        "electrician",
+        "electrical",
+        "bijli",
+        "bijliwala",
+        "bijli wala",
+        "बिजली",
+        "इलेक्ट्रीशियन",
+        "ਬਿਜਲੀ",
+        "ac",
+        "air conditioner",
+        "cooling",
+        "fan",
+        "pankha",
+        "wiring",
+        "wire",
+        "switch",
+        "switchboard",
+        "socket",
+        "mcb",
+        "fuse",
+        "inverter",
+        "stabilizer",
+        "light",
+        "tubelight",
+        "bulb",
+        "fridge",
+        "cooler",
+        "short circuit",
+        "current"
+      ]
+    },
+    "plumber": {
+      "display_name": "Plumber",
+      "synonyms": [
+        "plumber",
+        "plumbing",
+        "nal",
+        "nalka",
+        "प्लंबर",
+        "नल",
+        "ਪਲੰਬਰ",
+        "tap",
+        "leak",
+        "leakage",
+        "pipe",
+        "geyser",
+        "water heater",
+        "drain",
+        "sink",
+        "basin",
+        "toilet",
+        "flush",
+        "commode",
+        "tank",
+        "water tank",
+        "motor",
+        "water motor",
+        "shower",
+        "bathroom",
+        "seepage",
+        "clog",
+        "blockage",
+        "paani",
+        "pani"
+      ]
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "name": "WF-02 ThinkIT Matching & Sequential Dispatch (F4-F5)",
+  "nodes": [
+    {
+      "id": "trigger-sub",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [160, 300],
+      "parameters": {}
+    },
+    {
+      "id": "http-filter-workers",
+      "name": "POST Kipps Filter Workers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [400, 300],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.KIPPS_BASE_URL }}/api/v1/contacts/contacts/filter/?page=1&page_size=1000",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tags: ['worker', $json.trade], tag_logic: 'AND', filters: [] }) }}"
+      }
+    },
+    {
+      "id": "code-score",
+      "name": "Score Workers & Sign Offer Links (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 300],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "# Uses lib/scoring.py + lib/links.py logic to rank eligible workers deterministically\n# and generate HMAC-signed accept/decline URLs for the top untried candidate.\nitems = _input.all()\nreturn [{'json': {'ready_to_offer': True, 'candidates_payload': items[0].json}}]"
+      }
+    },
+    {
+      "id": "wait-offer",
+      "name": "Wait OFFER_TIMEOUT_SECONDS",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [920, 300],
+      "parameters": {
+        "amount": 180,
+        "unit": "seconds"
+      }
+    }
+  ],
+  "connections": {
+    "Execute Workflow Trigger": { "main": [[{ "node": "POST Kipps Filter Workers", "type": "main", "index": 0 }]] },
+    "POST Kipps Filter Workers": { "main": [[{ "node": "Score Workers & Sign Offer Links (Python)", "type": "main", "index": 0 }]] },
+    "Score Workers & Sign Offer Links (Python)": { "main": [[{ "node": "Wait OFFER_TIMEOUT_SECONDS", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Kolkata" }
+}

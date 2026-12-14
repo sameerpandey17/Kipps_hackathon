@@ -1,0 +1,50 @@
+{
+  "name": "WF-03 ThinkIT Worker Response (F6)",
+  "nodes": [
+    {
+      "id": "webhook-worker",
+      "name": "Webhook /worker-response",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 300],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "worker-response",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "code-verify-hmac",
+      "name": "Verify HMAC & Process Action (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "import hashlib, hmac, time\nreq = _input.first().json\nq = req.get('query') or {}\nsecret = _env.get('LINK_SIGNING_SECRET', '')\nsig = str(q.get('sig', ''))\nexp = int(q.get('e', 0) or 0)\npayload = f\"{q.get('j','')}|{q.get('w','')}|{q.get('a','')}|{exp}\"\nexpected = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()\nvalid = bool(sig) and time.time() <= exp and hmac.compare_digest(sig.lower(), expected.lower())\nhtml = '<h2>ThinkIT: Response recorded!</h2>' if valid else '<h2>This job link is invalid or expired.</h2>'\nreturn [{'json': {'valid': valid, 'query': q, 'html': html}}]"
+      }
+    },
+    {
+      "id": "respond-html",
+      "name": "Respond Friendly HTML",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 300],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.html }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [{ "name": "Content-Type", "value": "text/html; charset=utf-8" }]
+          }
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook /worker-response": { "main": [[{ "node": "Verify HMAC & Process Action (Python)", "type": "main", "index": 0 }]] },
+    "Verify HMAC & Process Action (Python)": { "main": [[{ "node": "Respond Friendly HTML", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Kolkata" }
+}

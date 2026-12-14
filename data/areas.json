@@ -1,0 +1,89 @@
+{
+  "city": "Amritsar",
+  "areas": {
+    "majitha_road": {
+      "display_name": "Majitha Road",
+      "aliases": [
+        "majitha",
+        "majitha road",
+        "majitha rd",
+        "मजीठा रोड",
+        "मजीठा",
+        "ਮਜੀਠਾ ਰੋਡ",
+        "ਮਜੀਠਾ",
+        "majitha bypass",
+        "gopal nagar majitha"
+      ],
+      "adjacent": ["ranjit_avenue", "lawrence_road", "maqbool_road"]
+    },
+    "ranjit_avenue": {
+      "display_name": "Ranjit Avenue",
+      "aliases": [
+        "ranjit avenue",
+        "ranjeet avenue",
+        "ranjit ave",
+        "ranjeet ave",
+        "ranjit",
+        "रणजीत एवेन्यू",
+        "ਰਣਜੀਤ ਐਵੇਨਿਊ",
+        "b block ranjit avenue",
+        "c block ranjit avenue",
+        "d block ranjit avenue"
+      ],
+      "adjacent": ["majitha_road", "lawrence_road", "court_road"]
+    },
+    "lawrence_road": {
+      "display_name": "Lawrence Road",
+      "aliases": [
+        "lawrence road",
+        "lawrence rd",
+        "lawrence",
+        "lorence road",
+        "लॉरेंस रोड",
+        "ਲਾਰੈਂਸ ਰੋਡ",
+        "bbk dav",
+        "novelty chowk"
+      ],
+      "adjacent": ["ranjit_avenue", "court_road", "majitha_road"]
+    },
+    "court_road": {
+      "display_name": "Court Road",
+      "aliases": [
+        "court road",
+        "court rd",
+        "court",
+        "kacheri",
+        "kacheri chowk",
+        "कोर्ट रोड",
+        "ਕੋਰਟ ਰੋਡ",
+        "कचहरी चौक"
+      ],
+      "adjacent": ["lawrence_road", "ranjit_avenue", "putlighar"]
+    },
+    "putlighar": {
+      "display_name": "Putlighar",
+      "aliases": [
+        "putlighar",
+        "putli ghar",
+        "putlighar chowk",
+        "पुतलीघर",
+        "ਪੁਤਲੀਘਰ",
+        "gt road putlighar"
+      ],
+      "adjacent": ["court_road", "maqbool_road"]
+    },
+    "maqbool_road": {
+      "display_name": "Maqbool Road",
+      "aliases": [
+        "maqbool road",
+        "maqbool rd",
+        "makbool road",
+        "maqbool",
+        "makbool",
+        "मकबूल रोड",
+        "ਮਕਬੂਲ ਰੋਡ"
+      ],
+      "adjacent": ["majitha_road", "putlighar", "lawrence_road"]
+    }
+  }
+}

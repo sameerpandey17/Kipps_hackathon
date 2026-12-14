@@ -1,0 +1,47 @@
+{
+  "name": "WF-00 ThinkIT Healthcheck & Campaign Watchdog",
+  "nodes": [
+    {
+      "id": "cron-10m",
+      "name": "Every 10 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300],
+      "parameters": {
+        "rule": {
+          "interval": [{ "field": "minutes", "minutesInterval": 10 }]
+        }
+      }
+    },
+    {
+      "id": "http-org",
+      "name": "GET Kipps Organization",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 300],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.KIPPS_BASE_URL }}/tenant/organizations/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      }
+    },
+    {
+      "id": "code-check",
+      "name": "Check Credits & Window (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 300],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "from datetime import datetime, timedelta, timezone\nIST = timezone(timedelta(hours=5, minutes=30))\nnow = datetime.now(IST)\nitems_out = []\nfor item in _input.all():\n    data = item.json\n    org = data[0] if isinstance(data, list) and data else data\n    credits = org.get('available_credits', 0)\n    alert = credits < 100\n    items_out.append({'json': {'ts': now.isoformat(), 'plan': org.get('plan_name'), 'credits': credits, 'low_credits_alert': alert}})\nreturn items_out"
+      }
+    }
+  ],
+  "connections": {
+    "Every 10 Minutes": { "main": [[{ "node": "GET Kipps Organization", "type": "main", "index": 0 }]] },
+    "GET Kipps Organization": { "main": [[{ "node": "Check Credits & Window (Python)", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Kolkata" }
+}

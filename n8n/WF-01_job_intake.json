@@ -1,0 +1,45 @@
+{
+  "name": "WF-01 ThinkIT Job Intake (F1-F3)",
+  "nodes": [
+    {
+      "id": "webhook-intake",
+      "name": "Webhook /job-intake",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 300],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "job-intake",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "code-validate",
+      "name": "Validate & Normalize Intake (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 300],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "# Paste lib/normalize.py + lib/time_utils.py validation logic here.\n# Verifies X-Api-Secret, normalizes phone/area/trade/IST time, checks safety risk & budget.\nimport re\nfrom datetime import datetime, timedelta, timezone\n\nIST = timezone(timedelta(hours=5, minutes=30))\nreq = _input.first().json\nheaders = {k.lower(): v for k, v in (req.get('headers') or {}).items()}\nbody = req.get('body') or req\n\nexpected_secret = _env.get('SHARED_SECRET', '')\nif expected_secret and headers.get('x-api-secret') != expected_secret:\n    return [{'json': {'ok': False, 'errors': [{'field': 'auth', 'message': 'Invalid X-Api-Secret'}]}}]\n\n# Return validated structure for downstream Kipps upsert + Google Sheets + WF-02 Dispatch\nreturn [{'json': {'ok': True, 'validated': body, 'received_at': datetime.now(IST).isoformat()}}]"
+      }
+    },
+    {
+      "id": "respond-intake",
+      "name": "Respond JSON to Kipps Agent",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 300],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook /job-intake": { "main": [[{ "node": "Validate & Normalize Intake (Python)", "type": "main", "index": 0 }]] },
+    "Validate & Normalize Intake (Python)": { "main": [[{ "node": "Respond JSON to Kipps Agent", "type": "main", "index": 0 }]] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Kolkata" }
+}

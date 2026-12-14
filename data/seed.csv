@@ -1,0 +1,9 @@
+phone_number,first_name,last_name,tags,trade,primary_area,service_areas,available,rating,rating_count,jobs_done,min_charge_inr,response_rate,languages,current_job_code
++919900001001,Ravi,Sharma,"worker,electrician",electrician,majitha_road,"majitha_road,ranjit_avenue,maqbool_road",true,4.8,24,31,300,0.92,"pa,hi,en",
++919900001002,Harpreet,Singh,"worker,electrician",electrician,ranjit_avenue,"ranjit_avenue,lawrence_road,majitha_road",true,4.6,18,22,250,0.88,"pa,hi,en",
++919900001003,Suresh,Kumar,"worker,electrician",electrician,lawrence_road,"lawrence_road,court_road,ranjit_avenue",true,4.2,12,15,200,0.75,"hi,pa",
++919900001004,Manjit,Kaur,"worker,electrician",electrician,putlighar,"putlighar,court_road,maqbool_road",false,4.9,30,40,400,0.95,"pa,hi,en",
++919900002001,Gurpreet,Gill,"worker,plumber",plumber,majitha_road,"majitha_road,maqbool_road,ranjit_avenue",true,4.7,20,27,250,0.90,"pa,hi,en",
++919900002002,Ramesh,Verma,"worker,plumber",plumber,court_road,"court_road,lawrence_road,putlighar",true,4.5,15,19,200,0.85,"hi,pa",
++919900002003,Balwinder,Sandhu,"worker,plumber",plumber,ranjit_avenue,"ranjit_avenue,lawrence_road,majitha_road",true,3.9,9,11,300,0.70,"pa,hi",
++919900002004,Deepak,Mehra,"worker,plumber",plumber,maqbool_road,"maqbool_road,putlighar,majitha_road",true,4.4,14,17,350,0.82,"hi,en",
