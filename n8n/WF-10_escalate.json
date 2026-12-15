@@ -1,0 +1,101 @@
+{
+  "name": "WF-10 ThinkIT Escalation & Ops Alert (F9)",
+  "nodes": [
+    {
+      "id": "trigger-escalate",
+      "name": "Execute Workflow Trigger",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [160, 300],
+      "parameters": {}
+    },
+    {
+      "id": "code-prepare-alert",
+      "name": "Prepare Ops & Customer Payloads (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 300],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "from datetime import datetime, timedelta, timezone\nIST = timezone(timedelta(hours=5, minutes=30))\ndata = _input.first().json\njob_code = str(data.get('job_code', 'UNKNOWN'))\nreason = str(data.get('reason', 'Manual escalation required'))\nseverity = str(data.get('severity', 'HIGH')).upper()\nnotify_no_worker = bool(data.get('notify_customer_no_worker', False))\ncoord = _env.get('COORDINATOR_PHONE', '+919000000000')\ndru = str(_env.get('DRY_RUN', 'true')).strip().lower() in ('true', '1', 'yes')\n\nreturn [{'json': {\n    'ts': datetime.now(IST).isoformat(),\n    'dry_run': dru,\n    'job_code': job_code,\n    'target_status': 'NO_WORKER' if notify_no_worker else 'ESCALATED',\n    'notify_customer_no_worker': notify_no_worker,\n    'ops_payload': {\n        'phone': coord,\n        'phone_number': coord,\n        'msg_p1': f'{severity} {job_code}',\n        'msg_p2': f\"{reason} — {data.get('trade', '')} @ {data.get('area', '')}\"[:120]\n    },\n    'customer_payload': {\n        'phone': data.get('customer_phone', ''),\n        'phone_number': data.get('customer_phone', ''),\n        'msg_p1': f\"{str(data.get('trade', 'Worker')).title()} at {data.get('area_display', data.get('area', ''))}\",\n        'msg_p2': job_code\n    }\n}}]"
+      }
+    },
+    {
+      "id": "if-live-ops",
+      "name": "IF Live Send (DRY_RUN=false)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [680, 300],
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.dry_run }}",
+              "rightValue": false,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http-ops-alert",
+      "name": "POST Kipps Ops Alert Campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [940, 220],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.KIPPS_BASE_URL }}/campaign/webhook/{{ $env.CAMPAIGN_OPS_ALERT_UUID }}/inbound/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.ops_payload) }}"
+      }
+    },
+    {
+      "id": "if-no-worker",
+      "name": "IF Notify Customer No Worker",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1180, 220],
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $('Prepare Ops & Customer Payloads (Python)').item.json.notify_customer_no_worker }}",
+              "rightValue": true,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http-no-worker",
+      "name": "POST Kipps No-Worker Customer Campaign",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, 160],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.KIPPS_BASE_URL }}/campaign/webhook/{{ $env.CAMPAIGN_NO_WORKER_UUID }}/inbound/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Prepare Ops & Customer Payloads (Python)').item.json.customer_payload) }}"
+      }
+    }
+  ],
+  "connections": {
+    "Execute Workflow Trigger": { "main": [[{ "node": "Prepare Ops & Customer Payloads (Python)", "type": "main", "index": 0 }]] },
+    "Prepare Ops & Customer Payloads (Python)": { "main": [[{ "node": "IF Live Send (DRY_RUN=false)", "type": "main", "index": 0 }]] },
+    "IF Live Send (DRY_RUN=false)": { "main": [[{ "node": "POST Kipps Ops Alert Campaign", "type": "main", "index": 0 }], []] },
+    "POST Kipps Ops Alert Campaign": { "main": [[{ "node": "IF Notify Customer No Worker", "type": "main", "index": 0 }]] },
+    "IF Notify Customer No Worker": { "main": [[{ "node": "POST Kipps No-Worker Customer Campaign", "type": "main", "index": 0 }], []] }
+  },
+  "active": false,
+  "settings": { "timezone": "Asia/Kolkata" }
+}

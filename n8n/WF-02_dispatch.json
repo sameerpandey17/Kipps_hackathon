@@ -1,20 +1,51 @@
 {
-  "name": "WF-02 ThinkIT Matching & Sequential Dispatch (F4-F5)",
+  "name": "WF-02 ThinkIT Matching & Sequential Dispatch (F4, F5, F12)",
   "nodes": [
     {
       "id": "trigger-sub",
       "name": "Execute Workflow Trigger",
       "type": "n8n-nodes-base.executeWorkflowTrigger",
       "typeVersion": 1,
-      "position": [160, 300],
+      "position": [120, 320],
       "parameters": {}
+    },
+    {
+      "id": "http-campaign-check",
+      "name": "GET Offer Campaign State",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [340, 320],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.KIPPS_BASE_URL }}/campaign/campaigns/{{ $env.CAMPAIGN_JOB_OFFER_UUID }}/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
+      }
+    },
+    {
+      "id": "if-campaign-active",
+      "name": "IF Campaign Active",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [560, 320],
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ACTIVE",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        }
+      }
     },
     {
       "id": "http-filter-workers",
       "name": "POST Kipps Filter Workers",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [400, 300],
+      "position": [800, 220],
       "parameters": {
         "method": "POST",
         "url": "={{ $env.KIPPS_BASE_URL }}/api/v1/contacts/contacts/filter/?page=1&page_size=1000",
@@ -22,18 +53,83 @@
         "genericAuthType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ tags: ['worker', $json.trade], tag_logic: 'AND', filters: [] }) }}"
+        "jsonBody": "={{ JSON.stringify({ tags: ['worker', $('Execute Workflow Trigger').item.json.trade], tag_logic: 'AND', filters: [] }) }}"
       }
     },
     {
-      "id": "code-score",
+      "id": "code-score-and-sign",
       "name": "Score Workers & Sign Offer Links (Python)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [660, 300],
+      "position": [1040, 220],
       "parameters": {
         "language": "python",
-        "pythonCode": "# Uses lib/scoring.py + lib/links.py logic to rank eligible workers deterministically\n# and generate HMAC-signed accept/decline URLs for the top untried candidate.\nitems = _input.all()\nreturn [{'json': {'ready_to_offer': True, 'candidates_payload': items[0].json}}]"
+        "pythonCode": "import hashlib, hmac, json, time\nfrom datetime import datetime, timedelta, timezone\nfrom urllib.parse import urlencode\n\nIST = timezone(timedelta(hours=5, minutes=30))\nAREAS_ADJ = {\n    'majitha_road': {'ranjit_avenue', 'lawrence_road', 'maqbool_road'},\n    'ranjit_avenue': {'majitha_road', 'lawrence_road', 'court_road'},\n    'lawrence_road': {'ranjit_avenue', 'court_road', 'majitha_road'},\n    'court_road': {'lawrence_road', 'ranjit_avenue', 'putlighar'},\n    'putlighar': {'court_road', 'maqbool_road'},\n    'maqbool_road': {'majitha_road', 'putlighar', 'lawrence_road'},\n}\n\njob = $('Execute Workflow Trigger').first().json\nraw_resp = _input.first().json\nworkers = raw_resp.get('results', raw_resp if isinstance(raw_resp, list) else [])\n\ntried = json.loads(job.get('tried_json') or '[]') if isinstance(job.get('tried_json'), str) else (job.get('tried_phones') or [])\nmax_attempts = int(job.get('max_attempts') or 5)\nif len(tried) >= max_attempts:\n    return [{'json': {'action': 'escalate', 'job_code': job['job_code'], 'reason': f'No worker accepted after {max_attempts} attempts', 'notify_customer_no_worker': True}}]\n\njob_trade = str(job.get('trade', '')).strip().lower()\njob_area = str(job.get('area', '')).strip().lower()\njob_urgency = str(job.get('urgency', 'scheduled')).strip().lower()\nbudget_max = job.get('budget_max_inr')\nbudget_flexible = str(job.get('budget_flexible', False)).lower() in ('true', '1', 'yes')\nadj = AREAS_ADJ.get(job_area, set())\n\ndef to_bool(v):\n    return v if isinstance(v, bool) else str(v).strip().lower() in ('true', '1', 'yes', 'on')\n\ndef to_float(v, d=0.0):\n    try: return float(v)\n    except Exception: return d\n\nscored, backup = [], []\nfor w in workers:\n    phone = str(w.get('phone_number') or w.get('phone') or '').strip()\n    if not phone or phone in tried: continue\n    cf = w.get('custom_fields') or {}\n    if str(cf.get('trade', '')).strip().lower() != job_trade: continue\n    if not to_bool(cf.get('available', False)): continue\n    if str(cf.get('current_job_code') or '').strip(): continue\n    min_charge = int(to_float(cf.get('min_charge_inr', 0), 0))\n    if budget_max is not None and not budget_flexible and min_charge > to_float(budget_max, 0):\n        continue\n    budget_fit = 1.0 if (budget_max is None or min_charge <= to_float(budget_max, 0)) else 0.5\n    p_area = str(cf.get('primary_area', '')).strip().lower()\n    s_areas = {a.strip().lower() for a in str(cf.get('service_areas', '')).split(',') if a.strip()}\n    if p_area == job_area: a_score, a_lbl = 1.0, 'primary area'\n    elif job_area in s_areas: a_score, a_lbl = 0.7, 'service area'\n    elif p_area in adj or bool(s_areas & adj): a_score, a_lbl = 0.4, 'adjacent area'\n    else: a_score, a_lbl = 0.0, 'outside area'\n    rating = max(0.0, min(5.0, to_float(cf.get('rating', 4.0), 4.0)))\n    rr = max(0.0, min(1.0, to_float(cf.get('response_rate', 0.8), 0.8)))\n    total = round(0.40 * a_score + 0.25 * (rating / 5.0) + 0.15 * rr + 0.10 * budget_fit + 0.10 * 1.0, 4)\n    name = ' '.join(p for p in [str(w.get('first_name') or '').strip(), str(w.get('last_name') or '').strip()] if p) or phone\n    entry = {'phone_number': phone, 'contact_id': w.get('id'), 'name': name, 'rating': rating, 'response_rate': rr, 'min_charge_inr': min_charge, 'score': total, 'why': f'{name}: score={total:.3f} ({a_lbl}, rating={rating:.1f}/5)'}\n    (backup if a_score == 0.0 else scored).append(entry)\n\ncands = scored if scored else (backup if job_urgency == 'now' else [])\ncands.sort(key=lambda c: (-c['score'], -c['response_rate'], c['phone_number']))\n\nif not cands:\n    return [{'json': {'action': 'escalate', 'job_code': job['job_code'], 'reason': 'No eligible workers available', 'notify_customer_no_worker': True}}]\n\ntarget = cands[0]\nnow_dt = datetime.now(IST)\nnow_ts = int(now_dt.timestamp())\nexp_ts = now_ts + int(job.get('link_ttl_minutes') or 30) * 60\nsecret = _env.get('LINK_SIGNING_SECRET', '')\nbase_url = _env.get('N8N_BASE_URL', '').rstrip('/')\n\ndef sign(act):\n    payload = f\"{job['job_code']}|{target['phone_number']}|{act}|{exp_ts}\"\n    sig = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()\n    return f\"{base_url}/webhook/worker-response?\" + urlencode({'j': job['job_code'], 'w': target['phone_number'], 'a': act, 'e': str(exp_ts), 'sig': sig})\n\nsummary = f\"{job_trade.title()}, {job.get('area_display', job_area)}, {job.get('when_text') or job.get('when_iso')}, budget Rs {budget_max or 'flexible'}\"[:120]\ndru = str(_env.get('DRY_RUN', 'true')).strip().lower() in ('true', '1', 'yes')\n\nreturn [{'json': {\n    'action': 'offer',\n    'dry_run': dru,\n    'job_code': job['job_code'],\n    'worker_phone': target['phone_number'],\n    'worker_contact_id': target['contact_id'],\n    'worker_name': target['name'],\n    'worker_response_rate': target['response_rate'],\n    'why': target['why'],\n    'tried_json': json.dumps(tried + [target['phone_number']]),\n    'candidates_json': json.dumps(cands),\n    'offer_expires_at': (now_dt + timedelta(seconds=int(job.get('offer_timeout_seconds') or 180))).isoformat(),\n    'inbound_payload': {\n        'phone': target['phone_number'],\n        'phone_number': target['phone_number'],\n        'first_name': target['name'].split()[0],\n        'offer_job_code': job['job_code'],\n        'offer_summary': summary,\n        'offer_accept_url': sign('accept'),\n        'offer_decline_url': sign('decline')\n    }\n}}]"
+      }
+    },
+    {
+      "id": "if-has-candidate",
+      "name": "IF Candidate Found",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1280, 220],
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "offer",
+              "operator": { "type": "string", "operation": "equals" }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "if-not-dry-run",
+      "name": "IF Live Send (DRY_RUN=false)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1500, 140],
+      "parameters": {
+        "conditions": {
+          "conditions": [
+            {
+              "leftValue": "={{ $json.dry_run }}",
+              "rightValue": false,
+              "operator": { "type": "boolean", "operation": "equals" }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http-send-offer",
+      "name": "POST Kipps Offer Inbound Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1740, 80],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.KIPPS_BASE_URL }}/campaign/webhook/{{ $env.CAMPAIGN_JOB_OFFER_UUID }}/inbound/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.inbound_payload) }}"
+      }
+    },
+    {
+      "id": "http-check-delivery",
+      "name": "GET Delivery Status (F12)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1960, 80],
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.KIPPS_BASE_URL }}/campaign/whatsapp-status/{{ $env.CAMPAIGN_JOB_OFFER_UUID }}/",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       }
     },
     {
@@ -41,17 +137,61 @@
       "name": "Wait OFFER_TIMEOUT_SECONDS",
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
-      "position": [920, 300],
+      "position": [2200, 140],
       "parameters": {
         "amount": 180,
         "unit": "seconds"
       }
+    },
+    {
+      "id": "code-timeout-check",
+      "name": "Evaluate Timeout & Decay Rate (Python)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2440, 140],
+      "parameters": {
+        "language": "python",
+        "pythonCode": "# After Wait: re-read job row from Google Sheet (wire Google Sheets Lookup before this node in n8n Cloud).\n# If still OFFERED to the same worker, decrement worker response_rate and re-trigger WF-02 for next candidate.\noffer = $('Score Workers & Sign Offer Links (Python)').first().json\ncurrent = _input.first().json\nstill_offered = current.get('status', 'OFFERED') == 'OFFERED' and current.get('current_worker_phone', offer['worker_phone']) == offer['worker_phone']\nnew_rr = round(max(0.1, float(offer.get('worker_response_rate', 0.8)) - 0.05), 2)\nreturn [{'json': {'timed_out': still_offered, 'job_code': offer['job_code'], 'worker_contact_id': offer['worker_contact_id'], 'new_response_rate': new_rr, 'tried_json': offer['tried_json']}}]"
+      }
+    },
+    {
+      "id": "exec-escalate",
+      "name": "Call WF-10 Escalate",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [1500, 400],
+      "parameters": {
+        "source": "database",
+        "workflowId": "={{ $env.WF_10_ESCALATE_ID || 'WF-10' }}"
+      }
     }
   ],
   "connections": {
-    "Execute Workflow Trigger": { "main": [[{ "node": "POST Kipps Filter Workers", "type": "main", "index": 0 }]] },
+    "Execute Workflow Trigger": { "main": [[{ "node": "GET Offer Campaign State", "type": "main", "index": 0 }]] },
+    "GET Offer Campaign State": { "main": [[{ "node": "IF Campaign Active", "type": "main", "index": 0 }]] },
+    "IF Campaign Active": {
+      "main": [
+        [{ "node": "POST Kipps Filter Workers", "type": "main", "index": 0 }],
+        [{ "node": "Call WF-10 Escalate", "type": "main", "index": 0 }]
+      ]
+    },
     "POST Kipps Filter Workers": { "main": [[{ "node": "Score Workers & Sign Offer Links (Python)", "type": "main", "index": 0 }]] },
-    "Score Workers & Sign Offer Links (Python)": { "main": [[{ "node": "Wait OFFER_TIMEOUT_SECONDS", "type": "main", "index": 0 }]] }
+    "Score Workers & Sign Offer Links (Python)": { "main": [[{ "node": "IF Candidate Found", "type": "main", "index": 0 }]] },
+    "IF Candidate Found": {
+      "main": [
+        [{ "node": "IF Live Send (DRY_RUN=false)", "type": "main", "index": 0 }],
+        [{ "node": "Call WF-10 Escalate", "type": "main", "index": 0 }]
+      ]
+    },
+    "IF Live Send (DRY_RUN=false)": {
+      "main": [
+        [{ "node": "POST Kipps Offer Inbound Webhook", "type": "main", "index": 0 }],
+        [{ "node": "Wait OFFER_TIMEOUT_SECONDS", "type": "main", "index": 0 }]
+      ]
+    },
+    "POST Kipps Offer Inbound Webhook": { "main": [[{ "node": "GET Delivery Status (F12)", "type": "main", "index": 0 }]] },
+    "GET Delivery Status (F12)": { "main": [[{ "node": "Wait OFFER_TIMEOUT_SECONDS", "type": "main", "index": 0 }]] },
+    "Wait OFFER_TIMEOUT_SECONDS": { "main": [[{ "node": "Evaluate Timeout & Decay Rate (Python)", "type": "main", "index": 0 }]] }
   },
   "active": false,
   "settings": { "timezone": "Asia/Kolkata" }
